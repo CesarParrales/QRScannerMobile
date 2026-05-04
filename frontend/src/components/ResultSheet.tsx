@@ -9,7 +9,6 @@ import {
   Linking,
   Animated,
   Easing,
-  Alert,
   Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -23,12 +22,14 @@ import {
 } from "../qrInterpret";
 import SecurityBadge from "./SecurityBadge";
 import { checkUrlSecurity, SecurityVerdict } from "../api";
+import ConfirmModal from "./ConfirmModal";
 
 interface Props {
   visible: boolean;
   data: InterpretedQR | null;
   onClose: () => void;
   securityCheckEnabled?: boolean;
+  autoOpenLinks?: boolean;
 }
 
 export default function ResultSheet({
@@ -36,11 +37,14 @@ export default function ResultSheet({
   data,
   onClose,
   securityCheckEnabled = true,
+  autoOpenLinks = false,
 }: Props) {
   const slide = useRef(new Animated.Value(500)).current;
   const fade = useRef(new Animated.Value(0)).current;
   const [verdict, setVerdict] = useState<SecurityVerdict | "loading">("loading");
   const [reasons, setReasons] = useState<string[]>([]);
+  const [confirmDanger, setConfirmDanger] = useState(false);
+  const autoOpenedRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (visible) {
@@ -78,11 +82,32 @@ export default function ResultSheet({
           setReasons(["No se pudo verificar el dominio."]);
         }
       });
+    } else if (visible && data?.type === "url" && !securityCheckEnabled) {
+      setVerdict("safe");
+      setReasons([]);
     }
     return () => {
       cancelled = true;
     };
   }, [visible, data, securityCheckEnabled]);
+
+  // Auto-open URL when enabled and verdict is safe
+  useEffect(() => {
+    if (
+      autoOpenLinks &&
+      visible &&
+      data?.type === "url" &&
+      data.url &&
+      verdict === "safe" &&
+      autoOpenedRef.current !== data.url
+    ) {
+      autoOpenedRef.current = data.url;
+      Linking.openURL(data.url).catch(() => {});
+    }
+    if (!visible) {
+      autoOpenedRef.current = null;
+    }
+  }, [autoOpenLinks, visible, data, verdict]);
 
   const close = () => {
     Animated.parallel([
@@ -110,7 +135,6 @@ export default function ResultSheet({
     if (!data) return;
     haptic();
     await Clipboard.setStringAsync(data.raw);
-    Alert.alert("Copiado", "Contenido copiado al portapapeles");
   };
 
   const handleOpen = async () => {
@@ -118,33 +142,22 @@ export default function ResultSheet({
     haptic();
     if (data.type === "url" && data.url) {
       if (verdict === "danger") {
-        Alert.alert(
-          "Sitio peligroso",
-          "Este dominio fue marcado como peligroso. ¿Deseas abrirlo de todos modos?",
-          [
-            { text: "Cancelar", style: "cancel" },
-            {
-              text: "Abrir",
-              style: "destructive",
-              onPress: () => Linking.openURL(data.url!),
-            },
-          ]
-        );
+        setConfirmDanger(true);
         return;
       }
-      Linking.openURL(data.url);
+      Linking.openURL(data.url).catch(() => {});
     } else if (data.type === "email" && data.email) {
-      Linking.openURL(`mailto:${data.email}`);
+      Linking.openURL(`mailto:${data.email}`).catch(() => {});
     } else if (data.type === "tel" && data.phone) {
-      Linking.openURL(`tel:${data.phone}`);
+      Linking.openURL(`tel:${data.phone}`).catch(() => {});
     } else if (data.type === "sms" && data.phone) {
-      Linking.openURL(`sms:${data.phone}`);
+      Linking.openURL(`sms:${data.phone}`).catch(() => {});
     } else if (data.type === "geo" && data.geo) {
       const url =
         Platform.OS === "ios"
           ? `http://maps.apple.com/?ll=${data.geo.lat},${data.geo.lon}`
           : `geo:${data.geo.lat},${data.geo.lon}`;
-      Linking.openURL(url);
+      Linking.openURL(url).catch(() => {});
     }
   };
 
@@ -152,7 +165,6 @@ export default function ResultSheet({
     if (!data?.wifi) return;
     haptic();
     await Clipboard.setStringAsync(data.wifi.password || "");
-    Alert.alert("Contraseña copiada", "Pega la contraseña en los ajustes WiFi.");
   };
 
   if (!data) return null;
@@ -383,6 +395,23 @@ export default function ResultSheet({
           </TouchableOpacity>
         </View>
       </Animated.View>
+
+      <ConfirmModal
+        visible={confirmDanger}
+        title="Sitio peligroso"
+        message="Este dominio fue marcado como peligroso. ¿Deseas abrirlo de todos modos?"
+        confirmLabel="Abrir de todos modos"
+        cancelLabel="Cancelar"
+        destructive
+        onCancel={() => setConfirmDanger(false)}
+        onConfirm={() => {
+          setConfirmDanger(false);
+          if (data?.url) {
+            Linking.openURL(data.url).catch(() => {});
+          }
+        }}
+        testIDPrefix="danger-confirm"
+      />
     </Modal>
   );
 }

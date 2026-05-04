@@ -306,6 +306,7 @@ export default function ScannerScreen() {
         data={result}
         onClose={handleSheetClose}
         securityCheckEnabled={settings?.securityCheck !== false}
+        autoOpenLinks={settings?.autoOpenLinks === true}
       />
 
       <RegionPickerModal

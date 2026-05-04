@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   FlatList,
   TextInput,
-  Alert,
   ScrollView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,13 +13,17 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import {
   HistoryItem,
+  Settings,
+  defaultSettings,
   clearHistory,
   deleteHistoryItem,
   getHistory,
+  getSettings,
 } from "../../src/storage";
 import { colors, fontSize, radius, spacing, touchTarget } from "../../src/theme";
 import { interpretQR, typeIcon, typeLabel, QRType } from "../../src/qrInterpret";
 import ResultSheet from "../../src/components/ResultSheet";
+import ConfirmModal from "../../src/components/ConfirmModal";
 
 const FILTERS: { key: QRType | "all"; label: string }[] = [
   { key: "all", label: "Todos" },
@@ -36,6 +39,9 @@ export default function HistoryScreen() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<HistoryItem | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [clearAllVisible, setClearAllVisible] = useState(false);
+  const [settings, setSettingsState] = useState<Settings>(defaultSettings);
 
   const load = useCallback(async () => {
     const list = await getHistory();
@@ -45,6 +51,7 @@ export default function HistoryScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
+      getSettings().then(setSettingsState);
     }, [load])
   );
 
@@ -64,37 +71,18 @@ export default function HistoryScreen() {
     );
   });
 
-  const handleClear = () => {
-    if (items.length === 0) return;
-    Alert.alert(
-      "Borrar historial",
-      "¿Seguro que deseas eliminar todo el historial? Esta acción no se puede deshacer.",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Borrar",
-          style: "destructive",
-          onPress: async () => {
-            await clearHistory();
-            setItems([]);
-          },
-        },
-      ]
-    );
+  const handleClearAllConfirmed = async () => {
+    setClearAllVisible(false);
+    await clearHistory();
+    setItems([]);
   };
 
-  const handleDelete = (id: string) => {
-    Alert.alert("Eliminar entrada", "¿Eliminar esta entrada del historial?", [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Eliminar",
-        style: "destructive",
-        onPress: async () => {
-          await deleteHistoryItem(id);
-          setItems((prev) => prev.filter((i) => i.id !== id));
-        },
-      },
-    ]);
+  const handleDeleteConfirmed = async () => {
+    if (!pendingDeleteId) return;
+    const id = pendingDeleteId;
+    setPendingDeleteId(null);
+    await deleteHistoryItem(id);
+    setItems((prev) => prev.filter((i) => i.id !== id));
   };
 
   const openItem = (it: HistoryItem) => {
@@ -111,33 +99,41 @@ export default function HistoryScreen() {
       minute: "2-digit",
     });
     return (
-      <TouchableOpacity
-        testID={`history-item-${item.id}`}
-        style={styles.row}
-        onPress={() => openItem(item)}
-        onLongPress={() => handleDelete(item.id)}
-      >
-        <View style={styles.rowIcon}>
+      <View style={styles.row} testID={`history-item-${item.id}`}>
+        <TouchableOpacity
+          style={styles.rowMain}
+          onPress={() => openItem(item)}
+          testID={`history-open-${item.id}`}
+        >
+          <View style={styles.rowIcon}>
+            <Ionicons
+              name={typeIcon(item.type) as any}
+              size={20}
+              color={colors.primaryText}
+            />
+          </View>
+          <View style={styles.rowBody}>
+            <Text style={styles.rowTitle} numberOfLines={1}>
+              {item.domain || item.preview}
+            </Text>
+            <Text style={styles.rowSubtitle} numberOfLines={1}>
+              {typeLabel(item.type)} · {dateStr}
+            </Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          testID={`history-delete-${item.id}`}
+          style={styles.deleteBtn}
+          onPress={() => setPendingDeleteId(item.id)}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
           <Ionicons
-            name={typeIcon(item.type) as any}
-            size={20}
-            color={colors.primaryText}
+            name="trash-outline"
+            size={18}
+            color={colors.danger}
           />
-        </View>
-        <View style={styles.rowBody}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
-            {item.domain || item.preview}
-          </Text>
-          <Text style={styles.rowSubtitle} numberOfLines={1}>
-            {typeLabel(item.type)} · {dateStr}
-          </Text>
-        </View>
-        <Ionicons
-          name="chevron-forward"
-          size={18}
-          color={colors.muted}
-        />
-      </TouchableOpacity>
+        </TouchableOpacity>
+      </View>
     );
   };
 
@@ -154,7 +150,7 @@ export default function HistoryScreen() {
           <TouchableOpacity
             testID="clear-history-btn"
             style={styles.clearBtn}
-            onPress={handleClear}
+            onPress={() => setClearAllVisible(true)}
           >
             <Ionicons name="trash-outline" size={18} color={colors.danger} />
           </TouchableOpacity>
@@ -232,7 +228,32 @@ export default function HistoryScreen() {
           setSheetVisible(false);
           setTimeout(() => setSelected(null), 250);
         }}
-        securityCheckEnabled
+        securityCheckEnabled={settings.securityCheck}
+        autoOpenLinks={settings.autoOpenLinks}
+      />
+
+      <ConfirmModal
+        visible={clearAllVisible}
+        title="Borrar todo el historial"
+        message="Se eliminarán todos los escaneos almacenados. Esta acción no se puede deshacer."
+        confirmLabel="Borrar todo"
+        cancelLabel="Cancelar"
+        destructive
+        onCancel={() => setClearAllVisible(false)}
+        onConfirm={handleClearAllConfirmed}
+        testIDPrefix="clear-all"
+      />
+
+      <ConfirmModal
+        visible={pendingDeleteId !== null}
+        title="Eliminar entrada"
+        message="Esta entrada se eliminará del historial."
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        destructive
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={handleDeleteConfirmed}
+        testIDPrefix="delete-item"
       />
     </SafeAreaView>
   );
@@ -322,13 +343,20 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
     backgroundColor: colors.surface,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingRight: spacing.sm,
     minHeight: 64,
     borderColor: colors.borderSubtle,
     borderTopWidth: 1,
+  },
+  rowMain: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingLeft: spacing.lg,
+    paddingVertical: spacing.md,
+    paddingRight: spacing.sm,
   },
   rowIcon: {
     width: 40,
@@ -350,6 +378,13 @@ const styles = StyleSheet.create({
     color: colors.secondaryText,
     fontSize: fontSize.xs,
     marginTop: 2,
+  },
+  deleteBtn: {
+    width: touchTarget,
+    height: touchTarget,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: touchTarget / 2,
   },
   sep: {
     height: 0,

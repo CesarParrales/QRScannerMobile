@@ -6,7 +6,6 @@ import {
   ScrollView,
   Switch,
   TouchableOpacity,
-  Alert,
   Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,9 +18,12 @@ import {
   clearHistory,
 } from "../../src/storage";
 import { colors, fontSize, radius, spacing, touchTarget } from "../../src/theme";
+import ConfirmModal from "../../src/components/ConfirmModal";
 
 export default function SettingsScreen() {
   const [settings, setLocalSettings] = useState<Settings>(defaultSettings);
+  const [clearVisible, setClearVisible] = useState(false);
+  const [clearedToast, setClearedToast] = useState(false);
 
   useEffect(() => {
     getSettings().then(setLocalSettings);
@@ -33,22 +35,11 @@ export default function SettingsScreen() {
     await setSettings(next);
   };
 
-  const handleClear = () => {
-    Alert.alert(
-      "Borrar historial",
-      "Se eliminarán todos los escaneos almacenados localmente.",
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Borrar",
-          style: "destructive",
-          onPress: async () => {
-            await clearHistory();
-            Alert.alert("Listo", "Historial borrado correctamente.");
-          },
-        },
-      ]
-    );
+  const handleClearConfirmed = async () => {
+    setClearVisible(false);
+    await clearHistory();
+    setClearedToast(true);
+    setTimeout(() => setClearedToast(false), 2200);
   };
 
   return (
@@ -104,6 +95,20 @@ export default function SettingsScreen() {
               />
             }
           />
+          <Row
+            icon="open-outline"
+            title="Abrir enlaces automáticamente"
+            subtitle="Abre URLs seguras al instante (sin tocar Abrir enlace)"
+            right={
+              <Switch
+                testID="setting-autoopen-switch"
+                value={settings.autoOpenLinks}
+                onValueChange={(v) => update({ autoOpenLinks: v })}
+                trackColor={{ false: colors.borders, true: colors.primary }}
+                thumbColor={colors.white}
+              />
+            }
+          />
         </View>
 
         <Text style={styles.sectionLabel}>DATOS</Text>
@@ -111,7 +116,7 @@ export default function SettingsScreen() {
           <TouchableOpacity
             testID="clear-history-settings-btn"
             style={styles.row}
-            onPress={handleClear}
+            onPress={() => setClearVisible(true)}
           >
             <View style={styles.rowIcon}>
               <Ionicons name="trash-outline" size={20} color={colors.danger} />
@@ -161,6 +166,25 @@ export default function SettingsScreen() {
 
         <Text style={styles.footer}>Hecho con cuidado por la privacidad.</Text>
       </ScrollView>
+
+      {clearedToast && (
+        <View style={styles.toast} pointerEvents="none">
+          <Ionicons name="checkmark-circle" size={18} color={colors.safe} />
+          <Text style={styles.toastText}>Historial borrado correctamente</Text>
+        </View>
+      )}
+
+      <ConfirmModal
+        visible={clearVisible}
+        title="Borrar historial"
+        message="Se eliminarán todos los escaneos almacenados localmente. Esta acción no se puede deshacer."
+        confirmLabel="Borrar"
+        cancelLabel="Cancelar"
+        destructive
+        onCancel={() => setClearVisible(false)}
+        onConfirm={handleClearConfirmed}
+        testIDPrefix="settings-clear"
+      />
     </SafeAreaView>
   );
 }
@@ -258,5 +282,24 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: "center",
     marginTop: spacing.xl,
+  },
+  toast: {
+    position: "absolute",
+    bottom: spacing.xl,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderColor: colors.borders,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.pill,
+  },
+  toastText: {
+    color: colors.primaryText,
+    fontSize: fontSize.sm,
+    fontWeight: "600",
   },
 });

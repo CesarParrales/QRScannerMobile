@@ -20,6 +20,7 @@ export interface Settings {
   hapticsEnabled: boolean;
   autoCopy: boolean;
   securityCheck: boolean;
+  autoOpenLinks: boolean;
 }
 
 export const defaultSettings: Settings = {
@@ -27,6 +28,7 @@ export const defaultSettings: Settings = {
   hapticsEnabled: true,
   autoCopy: false,
   securityCheck: true,
+  autoOpenLinks: false,
 };
 
 function uuid() {
