@@ -1,0 +1,103 @@
+{
+  "project_name": "QRSnap",
+  "theme": "light",
+  "archetype": "Archetype 4 (Swiss & High-Contrast) + Archetype 1 (Calm Trust)",
+  "language": "es",
+  "core_philosophy": "Non-invasive, clean, contextual, secure, no ads/tracking. Must convey trust, privacy, and calm.",
+  "colors": {
+    "background": "#F4F4F5",
+    "surface": "#FFFFFF",
+    "primary": "#18181B",
+    "primary_text": "#09090B",
+    "secondary_text": "#71717A",
+    "borders": "#E4E4E7",
+    "status": {
+      "safe": "#10B981",
+      "warning": "#F59E0B",
+      "danger": "#EF4444"
+    },
+    "forbidden_colors": ["#9D4CDD", "#1B93A4", "Purple", "Teal", "Full-screen generic gradients"]
+  },
+  "typography": {
+    "heading_font": "System",
+    "body_font": "System",
+    "scale": {
+      "h1": "text-2xl sm:text-3xl tracking-tight font-bold text-zinc-950",
+      "h2": "text-xl sm:text-2xl tracking-tight font-semibold text-zinc-950",
+      "h3": "text-lg sm:text-xl font-medium text-zinc-900",
+      "body": "text-base leading-relaxed text-zinc-700",
+      "small": "text-sm text-zinc-500",
+      "overline": "text-xs tracking-[0.1em] uppercase font-bold text-zinc-500"
+    }
+  },
+  "layout": {
+    "architecture": "Expo React Native Application.",
+    "spacing_system": "Generous padding. Use p-4 to p-6 for containers. Gap-4 for lists.",
+    "touch_targets": "CRITICAL: All interactive elements MUST be >= 48px (e.g., h-12 w-12 for icon buttons, h-12 for CTA buttons).",
+    "radius": {
+      "card": "rounded-2xl",
+      "button": "rounded-xl",
+      "pill": "rounded-full",
+      "bottom_sheet": "rounded-t-3xl"
+    },
+    "shadows": {
+      "subtle": "shadow-sm",
+      "bottom_sheet": "shadow-lg shadow-black/10",
+      "floating": "shadow-md"
+    }
+  },
+  "components_strategy": {
+    "navigation_tab_bar": "Expo Router Bottom Tabs. Clean white background border-t border-zinc-200. Active tab icon: zinc-900. Inactive: zinc-400.",
+    "camera_view": "Expo Camera full screen edge-to-edge. Floating action buttons for Flash/Gallery are blurred circular views (h-12 w-12).",
+    "result_bottom_sheet": "Bottom sheet sliding up from bottom. Has a drag handle pill (w-12 h-1 bg-zinc-200 rounded-full) at the top.",
+    "cards_and_lists": "Flat white background, 1px border border-zinc-200, no drop shadows to maintain clean look.",
+    "security_indicator": "Used for URLs. Inline pill badge. Green dot + 'Seguro', Amber dot + 'Precaución', Red dot + 'Peligro'.",
+    "empty_state": "Friendly and calm. Center aligned. Icon from @expo/vector-icons (e.g. Ionicons) text-zinc-300, size 64. Minimal body text.",
+    "cta_buttons": "Primary buttons use background zinc-900, text white. Fully rounded-xl. Height 12 (48px) for thumb accessibility."
+  },
+  "pages": {
+    "Scanner_Home": {
+      "description": "Live camera feed taking up most of the screen. Non-invasive transparent UI overlays.",
+      "key_elements": ["Camera viewport", "Gallery CTA", "Flash toggle", "Subtle scanning line"]
+    },
+    "Result_View": {
+      "description": "Contextual interpretation of the QR code. Slides over the scanner.",
+      "key_elements": ["Detected Type Icon (URL, Contact, WiFi)", "Security Domain Analysis Badge", "Content Preview", "Primary Action Button (Abrir, Conectar, Copiar)", "Secondary Action Button"]
+    },
+    "History": {
+      "description": "Enriched history of past scans. Clean list view.",
+      "key_elements": ["Sticky Search Input", "Type Filter Pills (Todos, URLs, Contactos)", "List Items with Type Icons and Timestamps", "Empty State"]
+    },
+    "Generator": {
+      "description": "Create QR codes with live preview.",
+      "key_elements": ["Top Live QR Preview Card", "Segmented Control for Type (Texto, Enlace, WiFi, vCard)", "Input Form"]
+    },
+    "Settings": {
+      "description": "Privacy-focused settings list.",
+      "key_elements": ["Privacy Toggle (Guardar historial localmente)", "About Section", "Clean list items with right chevrons"]
+    }
+  },
+  "media": {
+    "image_urls": []
+  },
+  "accessibility": {
+    "test_ids": "CRITICAL: All interactive elements MUST have a testID attribute. e.g., testID='tab-scanner', testID='btn-copy-result'.",
+    "contrast": "Ensure text-zinc-500 on zinc-100 passes WCAG AA. Primary text is zinc-950.",
+    "language": "All labels, placeholders, and empty states MUST be in Spanish (es)."
+  },
+  "icons": {
+    "library": "@expo/vector-icons",
+    "instructions": "Use @expo/vector-icons (like Ionicons or Feather). No web-based icon libraries."
+  },
+  "instructions_to_main_agent": [
+    "Build the UI in React Native for Expo using NativeWind (Tailwind).",
+    "Use standard React Native components (View, Text, TouchableOpacity).",
+    "For icons, explicitly use @expo/vector-icons.",
+    "The Result View should be built as a conditional Bottom Sheet over the Scanner.",
+    "Strictly follow the color palette. No purple, no heavy gradients. Use Emerald (#10B981) specifically for the Security 'Safe' indicator.",
+    "Ensure all touch targets (buttons, inputs) have a minimum height of 48px (h-12).",
+    "Write all text in Spanish.",
+    "Apply `testID` to every single button, tab, and input instead of data-testid.",
+    "Avoid using specific web fonts if they aren't pre-loaded, use the default system fonts for React Native which looks clean and native."
+  ]
+}
