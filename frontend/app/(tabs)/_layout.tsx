@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router";
+import { View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "../../src/theme";
 
@@ -29,7 +30,9 @@ export default function TabLayout() {
           title: "Escanear",
           tabBarTestID: "tab-scanner",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="scan-outline" size={size} color={color} />
+            <View testID="tab-scanner">
+              <Ionicons name="scan-outline" size={size} color={color} />
+            </View>
           ),
         }}
       />
@@ -39,7 +42,9 @@ export default function TabLayout() {
           title: "Historial",
           tabBarTestID: "tab-history",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="time-outline" size={size} color={color} />
+            <View testID="tab-history">
+              <Ionicons name="time-outline" size={size} color={color} />
+            </View>
           ),
         }}
       />
@@ -49,7 +54,9 @@ export default function TabLayout() {
           title: "Crear",
           tabBarTestID: "tab-generator",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="qr-code-outline" size={size} color={color} />
+            <View testID="tab-generator">
+              <Ionicons name="qr-code-outline" size={size} color={color} />
+            </View>
           ),
         }}
       />
@@ -59,7 +66,9 @@ export default function TabLayout() {
           title: "Ajustes",
           tabBarTestID: "tab-settings",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" size={size} color={color} />
+            <View testID="tab-settings">
+              <Ionicons name="settings-outline" size={size} color={color} />
+            </View>
           ),
         }}
       />
