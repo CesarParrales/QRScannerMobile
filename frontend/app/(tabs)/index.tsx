@@ -17,6 +17,7 @@ import * as ImagePicker from "expo-image-picker";
 import * as Haptics from "expo-haptics";
 import { colors, fontSize, radius, spacing, touchTarget } from "../../src/theme";
 import ResultSheet from "../../src/components/ResultSheet";
+import RegionPickerModal from "../../src/components/RegionPickerModal";
 import { interpretQR, InterpretedQR } from "../../src/qrInterpret";
 import { addHistoryItem, getSettings, Settings } from "../../src/storage";
 
@@ -28,6 +29,8 @@ export default function ScannerScreen() {
   const [torch, setTorch] = useState(false);
   const [settings, setSettingsState] = useState<Settings | null>(null);
   const [picking, setPicking] = useState(false);
+  const [pickedUri, setPickedUri] = useState<string | null>(null);
+  const [regionVisible, setRegionVisible] = useState(false);
   const lastScan = useRef<{ raw: string; t: number } | null>(null);
 
   const scanLine = useRef(new Animated.Value(0)).current;
@@ -112,33 +115,65 @@ export default function ScannerScreen() {
       });
       if (res.canceled || !res.assets?.length) return;
       const uri = res.assets[0].uri;
-      const scanResults = await Camera.scanFromURLAsync(uri, ["qr"]);
-      if (!scanResults || scanResults.length === 0) {
-        Alert.alert(
-          "Sin código QR",
-          "No se detectó un código QR en la imagen seleccionada."
-        );
-        return;
+      // First, try a quick auto-scan on the full image
+      let data: string | null = null;
+      try {
+        const auto = await Camera.scanFromURLAsync(uri, ["qr"]);
+        if (auto && auto.length > 0 && auto[0].data) {
+          data = auto[0].data;
+        }
+      } catch {
+        // ignore, will fallback to manual region picker
       }
-      const data = scanResults[0].data;
-      const interpreted = interpretQR(data);
-      setResult(interpreted);
-      setSheetVisible(true);
-      const cur = settings ?? (await getSettings());
-      if (cur.saveHistory) {
-        await addHistoryItem({
-          type: interpreted.type,
-          raw: data,
-          preview: data.slice(0, 200),
-          domain: interpreted.domain,
-          source: "gallery",
-        });
+
+      if (data) {
+        await applyResult(data, "gallery");
+      } else {
+        // Fallback: open manual region picker so the user can tap on the QR
+        setPickedUri(uri);
+        setRegionVisible(true);
       }
     } catch (e) {
       Alert.alert("Error", "No fue posible procesar la imagen.");
     } finally {
       setPicking(false);
     }
+  };
+
+  const applyResult = async (
+    data: string,
+    source: "camera" | "gallery"
+  ) => {
+    const interpreted = interpretQR(data);
+    setResult(interpreted);
+    setSheetVisible(true);
+    const cur = settings ?? (await getSettings());
+    if (cur.saveHistory) {
+      const preview =
+        interpreted.type === "url"
+          ? interpreted.url || data
+          : interpreted.type === "wifi"
+          ? interpreted.wifi?.ssid || "Red WiFi"
+          : interpreted.type === "vcard"
+          ? interpreted.vcard?.name || "Contacto"
+          : data;
+      await addHistoryItem({
+        type: interpreted.type,
+        raw: data,
+        preview: preview.slice(0, 200),
+        domain: interpreted.domain,
+        source,
+      });
+    }
+  };
+
+  const handleRegionResult = async (data: string) => {
+    setRegionVisible(false);
+    setPickedUri(null);
+    if (Platform.OS !== "web") {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    }
+    await applyResult(data, "gallery");
   };
 
   const handleSheetClose = () => {
@@ -271,6 +306,16 @@ export default function ScannerScreen() {
         data={result}
         onClose={handleSheetClose}
         securityCheckEnabled={settings?.securityCheck !== false}
+      />
+
+      <RegionPickerModal
+        visible={regionVisible}
+        imageUri={pickedUri}
+        onClose={() => {
+          setRegionVisible(false);
+          setPickedUri(null);
+        }}
+        onResult={handleRegionResult}
       />
     </View>
   );
