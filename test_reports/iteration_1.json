@@ -1,0 +1,48 @@
+{
+  "summary": "QRSnap MVP first-iteration testing. Backend: 8/8 pytest tests pass (health, URL safety heuristics for safe/danger/IP+@/shortener/invalid, report+stats). Frontend (Expo web, viewport 390x844): scanner permission screen, history empty state, generator with live QR preview for URL/text/wifi/vcard, and settings with privacy toggles all render correctly in Spanish and are functional. Navigation between the four tabs works. Only blocker: tabBarTestID from expo-router Tabs is NOT propagated as data-testid on web rendering, so `tab-scanner/tab-history/tab-generator/tab-settings` selectors defined in the spec are missing from the DOM (tabs are only reachable via role='tab' + name). Tests were therefore executed by clicking role=tab by accessible name.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "app/(tabs)/_layout.tsx",
+        "issue": "tabBarTestID (tab-scanner, tab-history, tab-generator, tab-settings) does not render as data-testid in React Native Web via expo-router. Only role='tab' with the accessible name is exposed. Spec explicitly requires these testIDs.",
+        "testID": "tab-scanner | tab-history | tab-generator | tab-settings",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_qrsnap_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Make bottom-tab buttons expose a stable web data-testid. Recommended: implement a custom `tabBar` prop on Tabs and render TouchableOpacity with explicit testID=`tab-${route.name}`; or wrap each Tabs.Screen tabBarIcon in a View with the testID (icon view is inside the clickable, so still helpful). Current tabBarTestID option is being dropped by react-native-web.",
+    "Optional: upgrade mismatched packages flagged by Expo (expo-camera 55→~17.0.10, expo-clipboard 55→~8.0.8, expo-image-picker 55→~17.0.11, react-native-svg 15.15.4→15.12.1, @react-native-async-storage/async-storage 3.0.2→2.2.0) — several look like suspicious major version drift that might break native builds on Expo Go.",
+    "Cosmetic: replace deprecated `shadow*` style props with `boxShadow` and `props.pointerEvents` with `style.pointerEvents` to remove runtime warnings."
+  ],
+  "critical_code_review_comments": [
+    "backend/server.py: analyze_url treats root-domain match via last two labels, so subdomains of KNOWN_SAFE_DOMAINS (e.g. login.google.com) always return safe without scoring — documented but worth noting if abused.",
+    "backend/server.py: uses deprecated `@app.on_event('shutdown')`. Prefer FastAPI lifespan context.",
+    "frontend/src/api.ts: EXPO_PUBLIC_BACKEND_URL is read at module scope. Good. No hardcoded URLs found.",
+    "Package version mismatches reported by Expo could cause instability on real devices (see action item)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/__init__.py (new)",
+    "/app/backend/tests/test_qrsnap_api.py (new)"
+  ],
+  "success_rate": {
+    "backend": "100% (8/8)",
+    "frontend": "~92% (13/14 spec items verified; tab-* testIDs missing on web DOM)"
+  },
+  "seed_data_creation": "Inserted 1 TEST_ report in url_reports via test_report_and_stats_increments (stats count verified pre/post).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend fully green. Frontend flows verified via role='tab' + accessible name navigation (Escanear/Historial/Crear/Ajustes). Re-run after main agent exposes tab testIDs — then selector `[data-testid=\"tab-history\"]` etc. should work. Generator QR preview is rendered with a single <svg> once gen-url-input has a value — this is a valid signal that preview is visible. Scanner on web always shows the permission screen (grant-camera-btn) since camera permission is denied in headless browser; this is expected.",
+  "rca_of_issue": "expo-router's `tabBarTestID` option is consumed by react-native's BottomTabBar which forwards it to the native tab button. On web (react-native-web) the underlying element is a <div role='tab'> created from a Pressable, and the testID prop is not always wired to data-testid on that wrapper depending on versions. Workaround: supply a custom `tabBar` via Tabs screenOptions that renders TouchableOpacity with explicit testID attributes, or include an inner <View testID='tab-xxx'> in the tabBarIcon render prop (testID will then reliably render as data-testid on a child node inside each tab button)."
+}
