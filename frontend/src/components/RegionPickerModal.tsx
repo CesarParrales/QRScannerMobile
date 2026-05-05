@@ -24,6 +24,7 @@ interface Props {
   imageUri: string | null;
   onClose: () => void;
   onResult: (data: string) => void;
+  onMultiResults?: (results: { data: string }[]) => void;
 }
 
 interface Layout {
@@ -36,21 +37,22 @@ interface ImageInfo {
   height: number;
 }
 
-// Try multiple crop sizes around the tap, scanning each one
+// Try multiple crop sizes around the tap, scanning each one.
+// Returns ALL unique QR data strings found across the regions.
 async function scanRegions(
   uri: string,
   imgInfo: ImageInfo,
   tapImgX: number,
   tapImgY: number
-): Promise<string | null> {
+): Promise<string[]> {
   const minDim = Math.min(imgInfo.width, imgInfo.height);
-  // Try crops at 25%, 40%, 60%, 80% of min dimension
   const sizes = [
     Math.round(minDim * 0.25),
     Math.round(minDim * 0.4),
     Math.round(minDim * 0.6),
     Math.round(minDim * 0.8),
   ];
+  const found = new Set<string>();
 
   for (const size of sizes) {
     const half = size / 2;
@@ -80,15 +82,19 @@ async function scanRegions(
         ],
         { compress: 1, format: ImageManipulator.SaveFormat.PNG }
       );
-      const found = await Camera.scanFromURLAsync(result.uri, ["qr"]);
-      if (found && found.length > 0 && found[0].data) {
-        return found[0].data;
+      const detected = await Camera.scanFromURLAsync(result.uri, ["qr"]);
+      if (detected && detected.length > 0) {
+        for (const d of detected) {
+          if (d.data) found.add(d.data);
+        }
+        // Stop early if we found something — first successful scan is enough.
+        if (found.size > 0) break;
       }
     } catch {
       // continue
     }
   }
-  return null;
+  return Array.from(found);
 }
 
 export default function RegionPickerModal({
@@ -96,6 +102,7 @@ export default function RegionPickerModal({
   imageUri,
   onClose,
   onResult,
+  onMultiResults,
 }: Props) {
   const [imgInfo, setImgInfo] = useState<ImageInfo | null>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
@@ -183,9 +190,14 @@ export default function RegionPickerModal({
     setScanning(true);
     setError(null);
     try {
-      const data = await scanRegions(imageUri, imgInfo, tapImgX, tapImgY);
-      if (data) {
-        onResult(data);
+      const found = await scanRegions(imageUri, imgInfo, tapImgX, tapImgY);
+      if (found.length === 1) {
+        onResult(found[0]);
+      } else if (found.length > 1 && onMultiResults) {
+        onMultiResults(found.map((d) => ({ data: d })));
+      } else if (found.length >= 1) {
+        // Fallback: no multi handler, return first
+        onResult(found[0]);
       } else {
         setError(
           "No se detectó QR en esa zona. Toca exactamente sobre el código."
@@ -203,10 +215,24 @@ export default function RegionPickerModal({
     setScanning(true);
     setError(null);
     try {
-      const found = await Camera.scanFromURLAsync(imageUri, ["qr"]);
-      if (found && found.length > 0 && found[0].data) {
-        onResult(found[0].data);
-        return;
+      const detected = await Camera.scanFromURLAsync(imageUri, ["qr"]);
+      if (detected && detected.length > 0) {
+        const seen = new Set<string>();
+        const uniq = detected
+          .filter((r) => r.data && !seen.has(r.data) && seen.add(r.data))
+          .map((r) => ({ data: r.data }));
+        if (uniq.length === 1) {
+          onResult(uniq[0].data);
+          return;
+        }
+        if (uniq.length > 1 && onMultiResults) {
+          onMultiResults(uniq);
+          return;
+        }
+        if (uniq.length >= 1) {
+          onResult(uniq[0].data);
+          return;
+        }
       }
       setError("No se detectó QR en la imagen completa. Toca sobre el código.");
     } catch {

@@ -18,6 +18,8 @@ import * as Haptics from "expo-haptics";
 import { colors, fontSize, radius, spacing, touchTarget } from "../../src/theme";
 import ResultSheet from "../../src/components/ResultSheet";
 import RegionPickerModal from "../../src/components/RegionPickerModal";
+import MultiQrPicker from "../../src/components/MultiQrPicker";
+import ScanProgressOverlay from "../../src/components/ScanProgressOverlay";
 import { interpretQR, InterpretedQR } from "../../src/qrInterpret";
 import { addHistoryItem, getSettings, Settings } from "../../src/storage";
 
@@ -31,6 +33,10 @@ export default function ScannerScreen() {
   const [picking, setPicking] = useState(false);
   const [pickedUri, setPickedUri] = useState<string | null>(null);
   const [regionVisible, setRegionVisible] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [progressMessage, setProgressMessage] = useState("Leyendo imagen…");
+  const [multiResults, setMultiResults] = useState<{ data: string }[]>([]);
+  const [multiVisible, setMultiVisible] = useState(false);
   const lastScan = useRef<{ raw: string; t: number } | null>(null);
 
   const scanLine = useRef(new Animated.Value(0)).current;
@@ -317,6 +323,37 @@ export default function ScannerScreen() {
           setPickedUri(null);
         }}
         onResult={handleRegionResult}
+        onMultiResults={(list) => {
+          setRegionVisible(false);
+          setPickedUri(null);
+          setMultiResults(list);
+          setMultiVisible(true);
+        }}
+      />
+
+      <MultiQrPicker
+        visible={multiVisible}
+        results={multiResults}
+        onClose={() => {
+          setMultiVisible(false);
+          setMultiResults([]);
+        }}
+        onSelect={async (data) => {
+          setMultiVisible(false);
+          setMultiResults([]);
+          if (Platform.OS !== "web") {
+            Haptics.notificationAsync(
+              Haptics.NotificationFeedbackType.Success
+            ).catch(() => {});
+          }
+          await applyResult(data, "gallery");
+        }}
+      />
+
+      <ScanProgressOverlay
+        visible={analyzing}
+        message={progressMessage}
+        hint="Procesamiento local · privado"
       />
     </View>
   );
